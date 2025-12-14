@@ -12,67 +12,103 @@ const client = new OpenAI({
 });
 
 router.post("/plan", auth, async (req, res) => {
-  const prompt = `
-You are an expert AI Health & Fitness Coach specializing in personalized performance optimization. 
-You analyze a user’s historical physiological data to generate a precise, science-backed plan.
+  try {
+    const { summary, weight } = req.body;
 
-Use the last 7 days of metrics provided to you:
-- Heart Rate (Resting + Daily Average)
-- HRV (Heart Rate Variability)
-- Steps Count
-- Sleep Duration & Sleep Quality
-- Weight trend (if available)
+    if (!summary) {
+      return res.status(400).json({ message: "Health summary missing" });
+    }
 
-Your task:
-Create a detailed, personalized plan for the upcoming day. Include:
+    const prompt = buildPrompt(summary, weight);
 
-1. **Daily Summary (based on last 7 days)**
-   - Overall Fitness Status
-   - Recovery Status (good / moderate / poor)
-   - Stress Level Assessment from HRV + HR
-   - Sleep Debt or Surplus
-   - Activity trend analysis (steps & workouts)
+    const reply = await client.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are an elite AI Health & Fitness Coach who creates data-driven, personalized plans.",
+        },
+        {
+          role: "user",
+          content: prompt,
+        },
+      ],
+    });
 
-2. **Workout Plan for Tomorrow**
-   - Warm-up routine
-   - Main workout (strength / cardio / mobility) based on user readiness
-   - Duration, intensity, sets, reps
-   - Clear progression suggestions
-   - Alternate lighter version if recovery is low
-
-3. **Diet Plan for Tomorrow**
-   - Total calories (maintenance/cut/bulk recommendation)
-   - Macro breakdown (Protein/Carbs/Fats)
-   - Meal-by-meal plan (Breakfast / Lunch / Dinner / Snacks)
-   - Hydration target
-   - Foods to increase & avoid based on recovery & HRV
-
-4. **Sleep Recommendation**
-   - Ideal sleep duration
-   - Suggested bedtime & wake-up time
-   - Sleep hygiene tips
-   - Reasoning using past sleep + HR/HRV data
-
-5. **Insight & Motivation**
-   - Short, helpful coaching message
-   - What user did well this week
-   - What to improve next week
-
-Guidelines:
-- Be very specific, numbers-based, and personalized.
-- Do NOT give generic advice.
-- Base all recommendations on trends from user data.
-- Keep tone supportive, friendly, and actionable.
-- Final answer must be structured with clear headings & bullet points.
-
-  `;
-
-  const reply = await client.chat.completions.create({
-    model: "gpt-4o-mini",
-    messages: [{ role: "user", content: prompt }],
-  });
-
-  res.json({ plan: reply.choices[0].message.content });
+    res.json({
+      plan: reply.choices[0].message.content,
+    });
+  } catch (err) {
+    console.error("AI PLAN ERROR:", err);
+    res.status(500).json({ message: "AI plan generation failed" });
+  }
 });
 
 export default router;
+function buildPrompt(summary, weight) {
+    const avg = (arr, key) =>
+      arr.length
+        ? Math.round(arr.reduce((sum, x) => sum + x[key], 0) / arr.length)
+        : "N/A";
+  
+    const avgHR = avg(summary.hr || [], "hr");
+    const avgHRV = avg(summary.hrv || [], "hrv");
+    const avgSteps = avg(summary.steps || [], "steps");
+  
+    return `
+  You are an expert AI Health & Fitness Coach.
+  
+  User's REAL health data from the last 7 days:
+  - Average Heart Rate: ${avgHR} bpm
+  - Average HRV: ${avgHRV} ms
+  - Average Daily Steps: ${avgSteps}
+  - Body Weight: ${weight || "Not provided"}
+  
+  Your task is to generate a **highly personalized plan for tomorrow**.
+  
+  --------------------------------
+  1. DAILY HEALTH SUMMARY
+  --------------------------------
+  - Interpret heart rate, HRV, steps, and recovery
+  - Assess fitness level, stress, and recovery quality
+  - Mention any warning signs or positives
+  
+  --------------------------------
+  2. WORKOUT PLAN (TOMORROW)
+  --------------------------------
+  - Warm-up (5–10 min)
+  - Main workout (type, duration, intensity)
+  - If recovery is LOW → provide a lighter alternative
+  - Use HR & HRV to justify intensity
+  
+  --------------------------------
+  3. DIET PLAN (TOMORROW)
+  --------------------------------
+  - Calories recommendation (maintenance / deficit / surplus)
+  - Protein / carbs / fats focus
+  - Meal-wise plan (breakfast, lunch, dinner, snacks)
+  - Hydration advice
+  
+  --------------------------------
+  4. SLEEP RECOMMENDATION
+  --------------------------------
+  - Ideal sleep duration
+  - Suggested bedtime & wake-up time
+  - Recovery tips based on HR & HRV
+  
+  --------------------------------
+  5. COACHING INSIGHTS
+  --------------------------------
+  - What user did well this week
+  - What to improve next week
+  - Short motivational message
+  
+  Rules:
+  - Be practical and realistic
+  - No medical diagnosis
+  - Use bullet points
+  - Be concise but insightful
+  `;
+  }
+  

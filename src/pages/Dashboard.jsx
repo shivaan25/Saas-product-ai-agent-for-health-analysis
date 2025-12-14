@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
+import { useNavigate } from "react-router-dom";
 import {
   LineChart,
   Line,
@@ -44,6 +45,10 @@ function dailyTotal(data, key) {
 export default function Dashboard() {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [aiPlan, setAiPlan] = useState("");
+const [aiLoading, setAiLoading] = useState(false);
+
+const navigate = useNavigate();
 
   useEffect(() => {
     async function fetchSummary() {
@@ -59,6 +64,7 @@ export default function Dashboard() {
 
     fetchSummary();
   }, []);
+  
 
   
   if (loading) {
@@ -73,47 +79,45 @@ export default function Dashboard() {
   const hrData = dailyAverage(summary.hr, "hr");
   const hrvData = dailyAverage(summary.hrv || [], "hrv");
   const stepsData = dailyTotal(summary.steps, "steps");
-
-  console.log("HR DATA", hrData);
-  console.log("HRV DATA", hrvData);
-  console.log("STEPS DATA", stepsData);
+  async function generatePlan() {
+    try {
+      setAiLoading(true);
+  
+      const res = await api.post("/api/ai/plan", {
+        summary, // last 7 days ka data backend ko ja raha hai
+      });
+  
+      setAiPlan(res.data.plan);
+    } catch (err) {
+      console.error(err);
+      alert("AI plan generation failed");
+    } finally {
+      setAiLoading(false);
+    }
+  }
 
   return (
     <div className="p-6 space-y-10">
-      <h2 className="text-2xl font-bold">
-        Health Dashboard (Last 7 Days)
-      </h2>
-
-     
-      <div className="w-full h-[250px]">
-        <h3 className="font-semibold mb-2">Heart Rate (Avg per day)</h3>
-        <ResponsiveContainer width="100%" height="100%">
+      <h2 className="text-2xl font-bold">Health Dashboard</h2>
+      <button
+  onClick={() => navigate("/upload")}
+  className="px-4 py-2 bg-blue-600 text-white rounded-lg"
+>
+  + Upload New Report
+</button>
+      <div className="h-[250px]">
+        <ResponsiveContainer>
           <LineChart data={hrData}>
             <XAxis dataKey="date" />
             <YAxis />
             <Tooltip />
-            <Line type="monotone" dataKey="value" />
+            <Line dataKey="value" />
           </LineChart>
         </ResponsiveContainer>
       </div>
 
-      
-      <div className="w-full h-[250px]">
-        <h3 className="font-semibold mb-2">HRV (Avg per day)</h3>
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={hrvData}>
-            <XAxis dataKey="date" />
-            <YAxis />
-            <Tooltip />
-            <Line type="monotone" dataKey="value" />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-
-      
-      <div className="w-full h-[250px]">
-        <h3 className="font-semibold mb-2">Steps (Total per day)</h3>
-        <ResponsiveContainer width="100%" height="100%">
+      <div className="h-[250px]">
+        <ResponsiveContainer>
           <BarChart data={stepsData}>
             <XAxis dataKey="date" />
             <YAxis />
@@ -121,6 +125,23 @@ export default function Dashboard() {
             <Bar dataKey="value" />
           </BarChart>
         </ResponsiveContainer>
+      </div>
+
+      {/* AI BUTTON */}
+      <div className="mt-10">
+        <button
+          onClick={generatePlan}
+          className="px-6 py-3 bg-black text-white rounded-lg"
+        >
+          {aiLoading ? "Generating..." : "Generate AI Plan Now"}
+        </button>
+
+        {aiPlan && (
+          <div className="mt-6 p-4 border whitespace-pre-wrap">
+            <h3 className="font-bold mb-2">AI Plan</h3>
+            {aiPlan}
+          </div>
+        )}
       </div>
     </div>
   );

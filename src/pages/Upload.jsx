@@ -1,10 +1,13 @@
 import React, { useState } from "react";
-import axios from "axios";
+import api from "../api/axios";
+import { useNavigate } from "react-router-dom";
+
 
 export default function Upload() {
   const [file, setFile] = useState(null);
   const [response, setResponse] = useState(null);
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
   const handleUpload = async () => {
     if (!file) return alert("Please select a ZIP file!");
@@ -15,13 +18,17 @@ export default function Upload() {
     setLoading(true);
 
     try {
-      const res = await axios.post(
-        "http://localhost:4000/api/upload",
-        formData,
-        { headers: { "Content-Type": "multipart/form-data" } }
-      );
+      const res = await api.post("/api/upload", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+      });
 
       setResponse(res.data.data); 
+      setTimeout(() => {
+        navigate("/dashboard");
+      }, 1500);
     } catch (err) {
       console.error(err);
       alert("Upload failed");

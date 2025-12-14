@@ -67,7 +67,7 @@ function parseLast7DaysHealthData(xmlPath) {
 const router = express.Router();
 const upload = multer({ dest: "uploads/" });
 
-router.post("/", auth, upload.single("file"), async (req, res) => {
+router.post("/upload", auth, upload.single("file"), async (req, res) => {
   try {
     const zipPath = path.resolve(req.file.path); // ABSOLUTE ZIP PATH
 
